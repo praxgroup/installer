@@ -22,6 +22,7 @@ jobs:
           node-version: "22.20.0"
       - run: npm ci
       - run: node tools/audit.mjs
+      - run: node tools/eggs.mjs --check
       - run: npx tsc --noEmit
 
   build:

@@ -1,0 +1,297 @@
+{
+    "meta": {
+        "version": "PLCN_v1",
+        "update_url": "https://raw.githubusercontent.com/praxgroup/installer/main/eggs/egg-prax-pelican.json"
+    },
+    "exported_at": "2026-12-07T00:00:00+00:00",
+    "name": "Prax",
+    "author": "contact@prax-studio.fr",
+    "uuid": "8f3c6a52-1d7e-4b8a-9c2f-5e0d7a4b6c31",
+    "description": "Base FiveM RP Prax Studio. L'installation télécharge le programme prax ; au premier démarrage, il installe la base, FXServer et txAdmin avec les variables du serveur, puis les tient à jour. Il faut une base de données (onglet Databases) et une licence Prax (prax-studio.fr).",
+    "features": null,
+    "docker_images": {
+        "Debian (yolks)": "ghcr.io/parkervcp/yolks:debian"
+    },
+    "file_denylist": [],
+    "startup": "./.prax/bin/prax prepare && exec ./start.sh",
+    "config": {
+        "files": "{}",
+        "startup": "{\"done\":\"succeeded. Welcome!\"}",
+        "logs": "{}",
+        "stop": "^C"
+    },
+    "scripts": {
+        "installation": {
+            "script": "#!/bin/bash\nset -euo pipefail\ncd /mnt/server\nRELEASE=\"https://github.com/praxgroup/installer/releases/latest/download\"\nif [ -n \"${PRAX_INSTALLER_VERSION:-}\" ]; then\n    RELEASE=\"https://github.com/praxgroup/installer/releases/download/v${PRAX_INSTALLER_VERSION#v}\"\nfi\nmkdir -p .prax/bin\necho \"Téléchargement du programme Prax...\"\ncurl -fsSL \"$RELEASE/prax-linux-x64\" -o .prax/bin/prax.part\nEXPECTED=\"$(curl -fsSL \"$RELEASE/prax-linux-x64.sha256\" | cut -d ' ' -f 1)\"\nACTUAL=\"$(sha256sum .prax/bin/prax.part | cut -d ' ' -f 1)\"\nif [ \"$EXPECTED\" != \"$ACTUAL\" ]; then\n    rm -f .prax/bin/prax.part\n    echo \"Empreinte différente : le téléchargement est abîmé ou modifié. Rien n'a été installé.\" >&2\n    exit 1\nfi\nmv .prax/bin/prax.part .prax/bin/prax\nchmod +x .prax/bin/prax\necho \"Programme Prax $(.prax/bin/prax version) prêt.\"\necho \"La base s'installe au premier démarrage : remplis d'abord les variables de l'onglet Startup (base de données comprise).\"\n",
+            "container": "ghcr.io/parkervcp/installers:debian",
+            "entrypoint": "bash"
+        }
+    },
+    "variables": [
+        {
+            "name": "Jeton d'installation Prax",
+            "description": "Jeton créé dans ton espace client prax-studio.fr (Installer chez un hébergeur). Il sert une seule fois, dans l'heure. Laisse vide pour te connecter par un code affiché dans la console au premier démarrage.",
+            "env_variable": "PRAX_INSTALL_TOKEN",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": [
+                "nullable",
+                "string",
+                "max:128"
+            ],
+            "sort": 1
+        },
+        {
+            "name": "Nom du serveur",
+            "description": "Nom affiché dans la liste des serveurs FiveM.",
+            "env_variable": "PRAX_SERVER_NAME",
+            "default_value": "Mon serveur Prax",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": [
+                "required",
+                "string",
+                "max:64"
+            ],
+            "sort": 2
+        },
+        {
+            "name": "Clé de licence Cfx",
+            "description": "Clé du serveur, sur portal.cfx.re. Elle commence par cfxk_. Vide : celle fournie par ton hébergeur, s'il en donne une.",
+            "env_variable": "PRAX_CFX_LICENSE_KEY",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": [
+                "nullable",
+                "string",
+                "max:64"
+            ],
+            "sort": 3
+        },
+        {
+            "name": "Propriétaire du serveur",
+            "description": "Ton identifiant en jeu, par exemple license:abc123… ou discord:123456789. Il reçoit tous les droits du staff.",
+            "env_variable": "PRAX_OWNERS",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": [
+                "required",
+                "string",
+                "max:255"
+            ],
+            "sort": 4
+        },
+        {
+            "name": "Nombre de places",
+            "description": "Joueurs connectés en même temps, dans la limite de ta clé Cfx.",
+            "env_variable": "PRAX_MAX_CLIENTS",
+            "default_value": "48",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": [
+                "required",
+                "integer",
+                "between:1,2048"
+            ],
+            "sort": 5
+        },
+        {
+            "name": "Langue",
+            "description": "Langue du serveur : fr ou en.",
+            "env_variable": "PRAX_LOCALE",
+            "default_value": "fr",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": [
+                "required",
+                "string",
+                "in:fr,en"
+            ],
+            "sort": 6
+        },
+        {
+            "name": "Base de données : adresse",
+            "description": "Adresse de la base créée dans l'onglet Databases (Endpoint, sans le port).",
+            "env_variable": "PRAX_DB_HOST",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": [
+                "nullable",
+                "string",
+                "max:255"
+            ],
+            "sort": 7
+        },
+        {
+            "name": "Base de données : port",
+            "description": "Port de la base créée dans l'onglet Databases.",
+            "env_variable": "PRAX_DB_PORT",
+            "default_value": "3306",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": [
+                "required",
+                "integer",
+                "between:1,65535"
+            ],
+            "sort": 8
+        },
+        {
+            "name": "Base de données : nom",
+            "description": "Nom de la base créée dans l'onglet Databases.",
+            "env_variable": "PRAX_DB_NAME",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": [
+                "nullable",
+                "string",
+                "max:64"
+            ],
+            "sort": 9
+        },
+        {
+            "name": "Base de données : utilisateur",
+            "description": "Utilisateur de la base créée dans l'onglet Databases.",
+            "env_variable": "PRAX_DB_USER",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": [
+                "nullable",
+                "string",
+                "max:64"
+            ],
+            "sort": 10
+        },
+        {
+            "name": "Base de données : mot de passe",
+            "description": "Mot de passe de la base créée dans l'onglet Databases.",
+            "env_variable": "PRAX_DB_PASSWORD",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": [
+                "nullable",
+                "string",
+                "max:255"
+            ],
+            "sort": 11
+        },
+        {
+            "name": "txAdmin",
+            "description": "Démarrer le serveur avec txAdmin (1, conseillé) ou directement (0).",
+            "env_variable": "PRAX_TXADMIN",
+            "default_value": "1",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": [
+                "required",
+                "boolean"
+            ],
+            "sort": 12
+        },
+        {
+            "name": "txAdmin : port",
+            "description": "Port de txAdmin : celui d'une seconde allocation du serveur, différent du port du jeu.",
+            "env_variable": "TXHOST_TXA_PORT",
+            "default_value": "40120",
+            "user_viewable": true,
+            "user_editable": false,
+            "rules": [
+                "required",
+                "integer",
+                "between:1,65535"
+            ],
+            "sort": 13
+        },
+        {
+            "name": "txAdmin : compte",
+            "description": "Nom du compte administrateur de txAdmin, créé au premier démarrage.",
+            "env_variable": "PRAX_TX_ADMIN_USER",
+            "default_value": "admin",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": [
+                "required",
+                "string",
+                "regex:/^[A-Za-z0-9._-]{3,20}$/"
+            ],
+            "sort": 14
+        },
+        {
+            "name": "txAdmin : mot de passe",
+            "description": "Mot de passe de ce compte, 12 caractères au moins. Utilisé seulement au premier démarrage.",
+            "env_variable": "PRAX_TX_ADMIN_PASSWORD",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": [
+                "nullable",
+                "string",
+                "min:12",
+                "max:128"
+            ],
+            "sort": 15
+        },
+        {
+            "name": "Mises à jour automatiques",
+            "description": "La base se met à jour seule au redémarrage quand une version sort, avec sauvegarde et retour arrière (1), ou seulement à la demande (0).",
+            "env_variable": "PRAX_AUTO_UPDATE",
+            "default_value": "1",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": [
+                "required",
+                "boolean"
+            ],
+            "sort": 16
+        },
+        {
+            "name": "Canal des versions",
+            "description": "release (stable), early (premium, en avance) ou beta. Retenu pour les mises à jour.",
+            "env_variable": "PRAX_CHANNEL",
+            "default_value": "release",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": [
+                "required",
+                "string",
+                "in:release,early,beta,dev"
+            ],
+            "sort": 17
+        },
+        {
+            "name": "Version de FXServer",
+            "description": "recommended (conseillé) ou latest.",
+            "env_variable": "PRAX_FXSERVER",
+            "default_value": "recommended",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": [
+                "required",
+                "string",
+                "in:recommended,latest"
+            ],
+            "sort": 18
+        },
+        {
+            "name": "Version du programme Prax",
+            "description": "Version de prax téléchargée à l'installation, par exemple 0.5.0. Vide : la dernière.",
+            "env_variable": "PRAX_INSTALLER_VERSION",
+            "default_value": "",
+            "user_viewable": false,
+            "user_editable": false,
+            "rules": [
+                "nullable",
+                "string",
+                "regex:/^v?\\d+\\.\\d+\\.\\d+$/"
+            ],
+            "sort": 19
+        }
+    ]
+}

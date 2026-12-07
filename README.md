@@ -81,6 +81,18 @@ Dans Pterodactyl et Docker, il ne touche ni au pare-feu, ni au démarrage, ni à
 
 Une installation sans questions (hébergeurs, Docker) passe par un fichier de réponses (`--answers`, modèle dans `answers.example.json`) ou par des variables d'environnement `PRAX_*` (`PRAX_DB_HOST`, `PRAX_CFX_LICENSE_KEY`…), avec `--yes`.
 
+## Pterodactyl et Pelican
+
+Deux eggs à importer, dans `eggs/` : [`egg-prax-pterodactyl.json`](eggs/egg-prax-pterodactyl.json) (Pterodactyl, format `PTDL_v2`) et [`egg-prax-pelican.json`](eggs/egg-prax-pelican.json) (Pelican, format `PLCN_v1`, avec son adresse de mise à jour). Ils sont générés par `node tools/eggs.mjs` ; `--check` échoue s'ils sont en retard (lancé par GitHub Actions).
+
+- **Installation** (image `ghcr.io/parkervcp/installers:debian`) : le script télécharge seulement `prax` dans `.prax/bin/prax` et vérifie son empreinte. `PRAX_INSTALLER_VERSION` fixe une version, sinon c'est la dernière. Réinstaller le serveur depuis le panel met donc `prax` à jour, sans toucher à la base.
+- **Démarrage** (image `ghcr.io/parkervcp/yolks:debian`) : `./.prax/bin/prax prepare && exec ./start.sh`.
+  - Au premier démarrage, `prax prepare` vérifie les variables et la connexion à la base de données, puis installe la base, FXServer, `server.cfg` et txAdmin sans questions. Le jeton est donc utilisé seulement quand la base répond.
+  - À chaque démarrage, il remet le port de l'allocation dans `server.cfg` et `start.sh`, le dossier du serveur dans le profil txAdmin, et branche la mise à jour automatique (`PRAX_AUTO_UPDATE`).
+- **Base de données** : celle de l'onglet Databases, reportée dans les variables `PRAX_DB_*`. Les variables `TXHOST_DEFAULT_DB*` et `TXHOST_DEFAULT_CFXKEY` d'un hébergeur servent quand les variables Prax sont vides.
+- **Ports** : l'allocation par défaut pour le jeu, une seconde pour txAdmin (`TXHOST_TXA_PORT`, réglée par l'administrateur du panel).
+- **Arrêt** : `^C`, transmis à FXServer par `tini`.
+
 ## Adresses contactées
 
 | Adresse | Pourquoi |

@@ -11,8 +11,9 @@ import { IA_USAGE, runIa } from './ia.ts';
 import { runMcp } from './mcp.ts';
 import { AUTO_USAGE, autoStatus, disableAuto, enableAuto, runAuto } from './auto.ts';
 import { runRollback, runUpdate } from './update.ts';
+import { PREPARE_USAGE, runPrepare } from './host.ts';
 
-const VERSION = '0.4.2';
+const VERSION = '0.5.0';
 const DEFAULT_DIR = fs.existsSync('.prax/state.json') ? '.' : 'prax-server';
 
 const MCP_USAGE = `prax mcp [--dir <dossier>] : serveur MCP local (stdio) pour Claude, Cursor ou une autre IA.
@@ -25,6 +26,7 @@ Utilisation :
   prax update [options]      met la base à jour (fichiers changés seulement), avec sauvegarde et retour arrière
   prax auto <on|off|status>   mise à jour automatique lancée par la base : au redémarrage, et tout de suite pour une version urgente (prax auto --help)
   prax doctor [--dir <dossier>]   cherche ce qui empêche le serveur de démarrer
+  prax prepare [--dir <dossier>]   lancé par l'egg Pterodactyl ou Pelican avant chaque démarrage (prax prepare --help)
   prax config <get|set|unset|check>   lit et modifie les réglages de la base (prax config --help)
   prax ia <claude-desktop|claude-code|config>   branche une IA sur ce serveur (prax ia --help)
   prax mcp [--dir <dossier>]   serveur MCP local, lancé par l'IA
@@ -121,6 +123,16 @@ async function runAutoCommand(argv: string[]): Promise<number> {
     return 0;
 }
 
+async function runPrepareCommand(argv: string[]): Promise<number> {
+    const parsed = parseDirArgs(argv);
+    if (parsed.help) {
+        console.log(PREPARE_USAGE);
+        return 0;
+    }
+    await runPrepare(argv.includes('--dir') ? parsed.dir : '.', VERSION);
+    return 0;
+}
+
 function runIaCommand(argv: string[]): number {
     const parsed = parseDirArgs(argv);
     if (parsed.help) {
@@ -136,6 +148,7 @@ async function main(): Promise<number> {
     if (argv[0] === 'mcp') return runMcpCommand(argv.slice(1));
     if (argv[0] === 'ia') return runIaCommand(argv.slice(1));
     if (argv[0] === 'auto') return runAutoCommand(argv.slice(1));
+    if (argv[0] === 'prepare') return runPrepareCommand(argv.slice(1));
 
     const { positionals, values } = parseArgs({
         allowPositionals: true,
