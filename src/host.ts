@@ -69,7 +69,7 @@ function txAdminPortOf(): number {
 function channelOf(): BaseChannel | undefined {
     const value = envOf('PRAX_CHANNEL');
     if (value === undefined) return undefined;
-    if (!isBaseChannel(value)) throw new InstallError(`Canal inconnu dans PRAX_CHANNEL : ${value}`, 'Utilise release, early, beta ou dev.');
+    if (!isBaseChannel(value)) throw new InstallError(`Canal inconnu dans PRAX_CHANNEL : ${value}`, 'Utilise release, early, beta, dev ou communication.');
     return value;
 }
 

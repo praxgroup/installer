@@ -27,7 +27,7 @@ macOS : Cfx ne publie pas FXServer pour Mac. Il faut passer par l'image Docker.
 | Commande | Rôle |
 |---|---|
 | `prax install` | se connecte au compte client (code à entrer sur prax-studio.fr, ou jeton `--token` / `PRAX_INSTALL_TOKEN`), télécharge la base et installe FXServer, la base de données, `server.cfg` et txAdmin |
-| `prax update` | met la base à jour : dernière version du canal retenu à l'installation (`--version`, `--channel` pour en changer), seuls les fichiers changés sont téléchargés, avec sauvegarde, puis redémarrage et vérification du serveur |
+| `prax update` | met la base à jour : dernière version du canal retenu à l'installation (`--version`, `--channel` pour en changer : `release`, `early`, `beta`, `dev` ou `communication`, ce dernier réservé au serveur des créateurs de Prax), seuls les fichiers changés sont téléchargés, avec sauvegarde, puis redémarrage et vérification du serveur |
 | `prax update --rollback` | revient à la version d'avant la dernière mise à jour (fichiers ; `--database` remet aussi la base, serveur arrêté) |
 | `prax auto on` / `off` / `status` | mise à jour automatique : la base lance `prax` quand elle veut se mettre à jour (voir plus bas) |
 | `prax doctor` | cherche ce qui empêche le serveur de démarrer, réglages de `pconfig` compris |

@@ -78,8 +78,8 @@ const CORE_READY_POLL_MS = 2_000;
 const DISK_MARGIN_BYTES = 512 * 1024 * 1024;
 
 function compareVersions(a: string, b: string): number {
-    const left = a.split('.').map(Number);
-    const right = b.split('.').map(Number);
+    const left = a.replace(/-.*$/, '').split('.').map(Number);
+    const right = b.replace(/-.*$/, '').split('.').map(Number);
     for (let index = 0; index < 3; index++) {
         const difference = (left[index] ?? 0) - (right[index] ?? 0);
         if (difference !== 0) return difference;

@@ -13,7 +13,7 @@ import { AUTO_USAGE, autoStatus, disableAuto, enableAuto, runAuto } from './auto
 import { runRollback, runUpdate } from './update.ts';
 import { PREPARE_USAGE, runPrepare } from './host.ts';
 
-const VERSION = '0.5.0';
+const VERSION = '0.5.1';
 const DEFAULT_DIR = fs.existsSync('.prax/state.json') ? '.' : 'prax-server';
 
 const MCP_USAGE = `prax mcp [--dir <dossier>] : serveur MCP local (stdio) pour Claude, Cursor ou une autre IA.
@@ -37,7 +37,7 @@ Options de prax install :
   --from <dossier>       build local de la base (dossier build/<version> avec manifest.json), au lieu de la télécharger
   --token <jeton>        jeton d'installation de l'espace client (sinon : code à entrer sur le site)
   --version <X.Y.Z>      version de la base à installer (par défaut : la dernière du canal)
-  --channel <canal>      release (par défaut), early (premium, stable et en avance), beta (pas stable) ou dev (équipe Prax) ; retenu pour les mises à jour
+  --channel <canal>      release (par défaut), early (premium, stable et en avance), beta (pas stable), dev (équipe Prax) ou communication (serveur des créateurs) ; retenu pour les mises à jour
   --site <adresse>       site Prax (par défaut : https://prax-studio.fr)
   --license <fichier>    fichier d'installation de l'espace client (licence et services premium)
   --answers <fichier>    réponses en JSON, pour une installation sans questions
@@ -52,7 +52,7 @@ Options de prax install :
 Options de prax update :
   --dir <dossier>        dossier du serveur (par défaut : le dossier courant s'il contient une installation, sinon ./prax-server)
   --version <X.Y.Z>      version voulue (par défaut : la dernière du canal retenu)
-  --channel <canal>      change de canal (release, early, beta, dev) et le retient
+  --channel <canal>      change de canal (release, early, beta, dev, communication) et le retient
   --token <jeton>        jeton de l'espace client (sinon : la licence de server.cfg, puis un code)
   --no-db-backup         ne pas exporter la base avant la mise à jour
   --no-restart           ne pas redémarrer le serveur

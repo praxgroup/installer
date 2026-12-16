@@ -120,7 +120,7 @@ export async function connectWithLicense(site: string, key: string, secret: stri
     return { site, license, downloadToken: delivery.download.token, expiresAt: delivery.download.expiresAt };
 }
 
-export const BASE_CHANNELS = ['release', 'early', 'beta', 'dev'] as const;
+export const BASE_CHANNELS = ['release', 'early', 'beta', 'dev', 'communication'] as const;
 export type BaseChannel = (typeof BASE_CHANNELS)[number];
 export const DEFAULT_BASE_CHANNEL: BaseChannel = 'release';
 

@@ -36,7 +36,7 @@ const PERMISSION_PATTERN = new RegExp(`^\\s*add_unsafe_child_process_permission\
 const LOCK_STALE_MS = 60 * 60 * 1000;
 const LOG_LIMIT_BYTES = 1024 * 1024;
 const LOG_TAIL_LINES = 15;
-const VERSION_PATTERN = /^\d+\.\d+\.\d+$/;
+const VERSION_PATTERN = /^\d+\.\d+\.\d+(-communication)?$/;
 const STEP = 'auto';
 
 function cacheDir(layout: Layout): string {
@@ -58,8 +58,8 @@ function writeJson(file: string, value: unknown): void {
 }
 
 function compareVersions(a: string, b: string): number {
-    const left = a.split('.').map(Number);
-    const right = b.split('.').map(Number);
+    const left = a.replace(/-.*$/, '').split('.').map(Number);
+    const right = b.replace(/-.*$/, '').split('.').map(Number);
     for (let index = 0; index < 3; index++) {
         const difference = (left[index] ?? 0) - (right[index] ?? 0);
         if (difference !== 0) return difference;
