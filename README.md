@@ -30,6 +30,8 @@ macOS : Cfx ne publie pas FXServer pour Mac. Il faut passer par l'image Docker.
 | `prax update` | met la base à jour : dernière version du canal retenu à l'installation (`--version`, `--channel` pour en changer : `release`, `early`, `beta`, `dev` ou `communication`, ce dernier réservé au serveur des créateurs de Prax), seuls les fichiers changés sont téléchargés, avec sauvegarde, puis redémarrage et vérification du serveur |
 | `prax update --rollback` | revient à la version d'avant la dernière mise à jour (fichiers ; `--database` remet aussi la base, serveur arrêté) |
 | `prax auto on` / `off` / `status` | mise à jour automatique : la base lance `prax` quand elle veut se mettre à jour (voir plus bas) |
+| `prax addons` | addons installés, addons affectés au serveur dans l'espace client et ce que la prochaine synchro changera |
+| `prax addons sync` | installe, met à jour et retire les addons pour suivre l'espace client, sans redémarrer le serveur (voir plus bas) |
 | `prax doctor` | cherche ce qui empêche le serveur de démarrer, réglages de `pconfig` compris |
 | `prax config get [chemin]` | valeur d'un réglage, sa valeur par défaut, son type et son aide ; sans chemin, la liste des réglages |
 | `prax config set <chemin> <valeur>` | modifie un réglage dans `pconfig`, après l'avoir vérifié avec le schéma de la base |
@@ -44,23 +46,38 @@ macOS : Cfx ne publie pas FXServer pour Mac. Il faut passer par l'image Docker.
 - **Connexion** : il signe une demande avec la licence de `server.cfg` (`px:license` et `px:license_secret`), sans code à entrer. Sans licence dans `server.cfg`, il passe par un jeton (`--token`) ou un code, comme `prax install`.
 - **Vérification** : avant de toucher à quoi que ce soit, il lance les contrôles de `prax doctor` et vérifie l'espace disque (téléchargement, sauvegarde et 512 Mo de marge). FXServer ou `server.cfg` absent, ou disque trop plein : la mise à jour s'arrête là. Les autres problèmes sont affichés, puis elle continue (`--no-doctor` pour sauter la vérification). Après l'installation, les réglages de `pconfig` sont relus avec le schéma de la nouvelle version.
 - **Sauvegarde** : avant d'écrire, il copie les fichiers remplacés ou retirés dans `.prax/backups/<date>_<version>/` et exporte la base de données (`--no-db-backup` pour le sauter). Les 5 dernières sauvegardes sont gardées.
-- **Fichiers** : seuls les fichiers changés sont téléchargés, chacun vérifié par son empreinte. `pconfig`, `server.cfg` et txAdmin ne sont jamais touchés. Les fichiers retirés de la base sont supprimés.
+- **Fichiers** : seuls les fichiers changés sont téléchargés, chacun vérifié par son empreinte. `pconfig`, `server.cfg`, txAdmin et les addons (`resources/[prax-addons]`) ne sont jamais touchés. Les fichiers retirés de la base sont supprimés.
 - **Redémarrage** (`--no-restart` pour le sauter) : sous txAdmin, qui coupe RCON, il arrête le serveur de jeu et txAdmin le relance ; sinon il passe par RCON puis le script de démarrage. Il attend ensuite que la base ait fini de démarrer (licence vérifiée), 2 minutes au plus, et propose `--rollback` sinon.
+- **Addons** : une fois la base à jour, il refait une synchro des addons (`prax addons sync`). Un échec de cette synchro est signalé mais n'annule pas la mise à jour.
 
 ## Mise à jour automatique (`prax auto on`)
 
 C'est la base elle-même qui lance `prax` quand elle veut se mettre à jour : rien ne tourne en plus sur la machine. `prax auto on` prépare ce lancement :
 
 - il copie `prax` dans `.prax/bin/` et indique son emplacement à la base (`pcore/cache/updater.json`) ;
-- il ajoute `add_unsafe_child_process_permission pcore` à `server.cfg` (ancien fichier en `server.cfg.bak`) : sans cette ligne, FXServer interdit à une ressource de lancer un programme. Il la lit au démarrage seulement, donc il faut redémarrer le serveur une fois.
+- il ajoute `add_unsafe_child_process_permission pcore` à `server.cfg` (ancien fichier en `server.cfg.bak`) : sans cette ligne, FXServer interdit à une ressource de lancer un programme ;
+- il ajoute aussi `add_ace resource.pcore command.refresh allow`, pour que la base voie un nouvel addon sans redémarrage. FXServer lit ces deux lignes au démarrage seulement, donc il faut redémarrer le serveur une fois.
 
 Ensuite :
 
 - La base demande une mise à jour au démarrage du serveur si une nouvelle version est sortie et que personne n'est connecté. Pour une version marquée urgente par Prax, elle la demande tout de suite, après un compte à rebours annoncé en jeu si des joueurs sont là. Réglages : `Config.Updates` ; commande en jeu `/pxupdate status | now | cancel`.
 - `prax` fait alors un `prax update` complet (sauvegarde, export de la base, fichiers, redémarrage). Si la base ne démarre pas dans les 2 minutes, il revient seul à la version d'avant, et la base ne redemande plus cette version.
+- Quand un addon est affecté au serveur, désactivé ou retiré dans l'espace client, la base demande une synchro des addons (`pcore/cache/addons-request.json`) : `prax` la fait sans redémarrer le serveur. Si une mise à jour de la base est demandée en même temps, elle passe d'abord, et la synchro suit.
 - Journal : `.prax/auto.log`. `prax auto status` montre l'état, la dernière mise à jour automatique et la fin du journal. `prax auto off` retire tout.
 - Il faut la licence dans `server.cfg` (`px:license`, `px:license_secret`) : sans elle, `prax` ne peut pas se connecter au site.
 - Après une nouvelle version de `prax`, relancer `prax auto on` pour que la base l'utilise.
+
+## Addons (`prax addons sync`)
+
+Les addons achetés dans la boutique de l'espace client (scripts, mappings, packs de vêtements, d'armes ou de véhicules) sont affectés à un serveur, c'est-à-dire à une licence. `prax addons sync` :
+
+- se connecte avec la licence de `server.cfg` (`px:license`, `px:license_secret`) et demande au site la liste des addons de ce serveur ;
+- installe ou met à jour chacun d'eux dans `resources/[prax-addons]/<ressource>/`, avec les mêmes vérifications que la base (empreinte de chaque fichier, seuls les fichiers changés sont téléchargés). La liste des fichiers posés est gardée dans `.prax/addons/<addon>.json` ;
+- refuse un addon qui demande une base plus récente que celle installée (`prax update` d'abord), ou qui voudrait écrire hors de ses ressources : les autres addons continuent ;
+- retire un addon qui n'est plus affecté au serveur : seuls les fichiers qu'il avait posés sont supprimés, puis les dossiers devenus vides. Un fichier ajouté à la main dans son dossier reste en place ;
+- écrit pour la base `pcore/cache/addons.json` (addons posés, activés ou non) et `pcore/cache/addons-result.json` (installés, mis à jour, retirés, erreurs). La base démarre alors les ressources des addons activés et arrête les autres, sans redémarrage si `prax auto on` a été fait.
+
+Un addon désactivé dans l'espace client reste sur le disque, mais la base ne démarre pas ses ressources. `prax addons` montre ce qui est installé, ce que veut l'espace client et le résultat de la dernière synchro.
 
 ## Ce que fait `prax install` sur la machine
 
@@ -101,7 +118,7 @@ Deux eggs à importer, dans `eggs/` : [`egg-prax-pterodactyl.json`](eggs/egg-pra
 | `cfx-downloads.akamaized.net`, `runtime.fivem.net` | télécharger FXServer (nouvelle et ancienne adresse de Cfx) |
 | `downloads.mariadb.org` | sous Windows, en mode `install` : version LTS de MariaDB et son archive |
 | `github.com/praxgroup/installer` | télécharger le programme lui-même |
-| `prax-studio.fr` | connexion au compte client, licence, liste des versions et téléchargement de la base |
+| `prax-studio.fr` | connexion au compte client, licence, liste des versions, téléchargement de la base et des addons |
 
 Les secrets (clé de licence, mots de passe de la base, clé Cfx) ne quittent jamais la machine, sauf la licence envoyée à l'API Prax.
 

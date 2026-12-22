@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { isBaseChannel } from './account.ts';
 import type { BaseChannel } from './account.ts';
-import { disableAuto, enableAuto } from './auto.ts';
+import { disableAuto, enableAuto, hasChildProcessPermission, hasRefreshPermission } from './auto.ts';
 import { testAccess } from './database.ts';
 import { runInstall } from './install.ts';
 import { layoutOf } from './layout.ts';
@@ -134,7 +134,7 @@ function syncAutoUpdate(layout: Layout, praxVersion: string): void {
     if (wanted) {
         const cfg = fs.readFileSync(layout.serverCfg, 'utf8');
         const recorded = state.details('auto');
-        if (state.isDone('auto') && recorded.prax === praxVersion && cfg.includes('add_unsafe_child_process_permission')) return;
+        if (state.isDone('auto') && recorded.prax === praxVersion && hasChildProcessPermission(cfg) && hasRefreshPermission(cfg)) return;
         enableAuto(layout.root, praxVersion);
     } else if (state.isDone('auto')) {
         disableAuto(layout.root);

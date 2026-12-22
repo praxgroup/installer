@@ -9,11 +9,12 @@ import { InstallError, log } from './log.ts';
 import { DEFAULT_TXADMIN_PORT } from './platform.ts';
 import { IA_USAGE, runIa } from './ia.ts';
 import { runMcp } from './mcp.ts';
+import { ADDONS_USAGE, addonsStatus, runAddonsSync, syncAddonsAfterUpdate } from './addons.ts';
 import { AUTO_USAGE, autoStatus, disableAuto, enableAuto, runAuto } from './auto.ts';
 import { runRollback, runUpdate } from './update.ts';
 import { PREPARE_USAGE, runPrepare } from './host.ts';
 
-const VERSION = '0.5.2';
+const VERSION = '0.6.0';
 const DEFAULT_DIR = fs.existsSync('.prax/state.json') ? '.' : 'prax-server';
 
 const MCP_USAGE = `prax mcp [--dir <dossier>] : serveur MCP local (stdio) pour Claude, Cursor ou une autre IA.
@@ -25,6 +26,7 @@ Utilisation :
   prax install [options]     installe la base, FXServer, la base de données, server.cfg et txAdmin
   prax update [options]      met la base à jour (fichiers changés seulement), avec sauvegarde et retour arrière
   prax auto <on|off|status>   mise à jour automatique lancée par la base : au redémarrage, et tout de suite pour une version urgente (prax auto --help)
+  prax addons [sync] [--dir <dossier>]   addons achetés pour ce serveur : état, ou synchro avec l'espace client (prax addons --help)
   prax doctor [--dir <dossier>]   cherche ce qui empêche le serveur de démarrer
   prax prepare [--dir <dossier>]   lancé par l'egg Pterodactyl ou Pelican avant chaque démarrage (prax prepare --help)
   prax config <get|set|unset|check>   lit et modifie les réglages de la base (prax config --help)
@@ -123,6 +125,19 @@ async function runAutoCommand(argv: string[]): Promise<number> {
     return 0;
 }
 
+async function runAddonsCommand(argv: string[]): Promise<number> {
+    const parsed = parseDirArgs(argv);
+    const action = parsed.args[0];
+    if (parsed.help) {
+        console.log(ADDONS_USAGE);
+        return 0;
+    }
+    if (!action) return addonsStatus(parsed.dir);
+    if (action === 'sync') return runAddonsSync(parsed.dir);
+    console.log(ADDONS_USAGE);
+    return 1;
+}
+
 async function runPrepareCommand(argv: string[]): Promise<number> {
     const parsed = parseDirArgs(argv);
     if (parsed.help) {
@@ -148,6 +163,7 @@ async function main(): Promise<number> {
     if (argv[0] === 'mcp') return runMcpCommand(argv.slice(1));
     if (argv[0] === 'ia') return runIaCommand(argv.slice(1));
     if (argv[0] === 'auto') return runAutoCommand(argv.slice(1));
+    if (argv[0] === 'addons') return runAddonsCommand(argv.slice(1));
     if (argv[0] === 'prepare') return runPrepareCommand(argv.slice(1));
 
     const { positionals, values } = parseArgs({
@@ -199,7 +215,7 @@ async function main(): Promise<number> {
             await runRollback({ dir: values.dir, database: values.database, restart: !values['no-restart'] });
             return 0;
         }
-        await runUpdate({
+        const result = await runUpdate({
             dir: values.dir,
             version: values.version,
             channel: values.channel as BaseChannel | undefined,
@@ -210,6 +226,7 @@ async function main(): Promise<number> {
             force: values.force,
             doctor: !values['no-doctor'],
         });
+        if (result.updated && result.ready !== false) await syncAddonsAfterUpdate(values.dir, result.session);
         return 0;
     }
 

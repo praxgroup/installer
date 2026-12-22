@@ -3,8 +3,8 @@ import type { Layout } from './layout.ts';
 import { parseLicense } from './license.ts';
 import type { InstallLicense } from './license.ts';
 import { InstallError, log } from './log.ts';
-import { applyManifest, checkManifest } from './manifest.ts';
-import type { Manifest } from './manifest.ts';
+import { ADDONS_FOLDER, applyManifest, checkManifest, isAddonPath } from './manifest.ts';
+import type { Manifest, ManifestContent } from './manifest.ts';
 import { USER_AGENT } from './net.ts';
 
 export const DEFAULT_SITE = 'https://prax-studio.fr';
@@ -144,23 +144,34 @@ export async function fetchRelease(session: SiteSession, version: string | undef
     log.info(`Canal ${channel} : version ${wanted}${entry?.channel && entry.channel !== channel ? ` (publiée sur ${entry.channel})` : ''}.`);
     const manifest = checkManifest(await request<unknown>(session.site, 'GET', `install/releases/${wanted}`, { token: session.downloadToken }), `version ${wanted}`);
     if (manifest.version !== wanted) throw new InstallError(`Le site a renvoyé la version ${manifest.version} au lieu de ${wanted}.`);
+    if (manifest.files.some((file) => isAddonPath(file.path))) throw new InstallError(`La version ${wanted} de la base contient des fichiers dans ${ADDONS_FOLDER}, réservé aux addons : installation refusée.`, 'Préviens Prax Studio.');
     return manifest;
 }
 
-async function downloadBlob(session: SiteSession, hash: string): Promise<Buffer> {
+export type SiteFiles = { route: string; label: string; retryCommand: string };
+
+const BASE_FILES: SiteFiles = { route: 'install/blobs', label: '', retryCommand: 'prax install' };
+
+export function addonFiles(id: string, label: string): SiteFiles {
+    return { route: `install/addons/${id}/blobs`, label, retryCommand: 'prax addons sync' };
+}
+
+async function downloadBlob(session: SiteSession, hash: string, files: SiteFiles = BASE_FILES): Promise<Buffer> {
+    const retryHint = `Relance ${files.retryCommand} : les fichiers déjà reçus sont gardés.`;
     for (let attempt = 1; ; attempt++) {
         try {
-            const response = await fetch(`${session.site}/api/install/blobs/${hash}`, {
+            const response = await fetch(`${session.site}/api/${files.route}/${hash}`, {
                 headers: { 'user-agent': USER_AGENT, authorization: `Bearer ${session.downloadToken}` },
                 signal: AbortSignal.timeout(BLOB_TIMEOUT_MS),
             });
-            if (response.status === 401) throw new InstallError('L\'accès au téléchargement a expiré.', 'Relance prax install : les fichiers déjà reçus sont gardés.');
+            if (response.status === 401) throw new InstallError('L\'accès au téléchargement a expiré.', retryHint);
+            if (response.status === 403) throw new InstallError('Cette licence n\'a pas droit à ce fichier.', 'Vérifie dans l\'espace client que l\'achat est bien affecté à ce serveur.');
             if (!response.ok) throw new Error(`réponse ${response.status}`);
             return Buffer.from(await response.arrayBuffer());
         } catch (error) {
             if (error instanceof InstallError || attempt >= RETRIES) {
                 if (error instanceof InstallError) throw error;
-                throw new InstallError(`Téléchargement impossible (${(error as Error).message}).`, 'Relance prax install : les fichiers déjà reçus sont gardés.');
+                throw new InstallError(`Téléchargement impossible (${(error as Error).message}).`, retryHint);
             }
             await sleep(attempt * 2000);
         }
@@ -171,10 +182,21 @@ export async function installFromSite(layout: Layout, session: SiteSession, vers
     return applySiteManifest(layout, session, await fetchRelease(session, version, channel));
 }
 
-export async function applySiteManifest(layout: Layout, session: SiteSession, manifest: Manifest): Promise<Manifest> {
-    log.info(`Version ${manifest.version} : ${manifest.files.length} fichiers, vérifiés un par un.`);
+export async function applySiteManifest<T extends ManifestContent>(layout: Layout, session: SiteSession, manifest: T, files: SiteFiles = BASE_FILES): Promise<T> {
+    log.info(`${files.label || `Version ${manifest.version}`} : ${manifest.files.length} fichiers, vérifiés un par un.`);
     const packs = manifest.packs?.length ?? 0;
     if (packs > 0) log.info(`Petits fichiers regroupés en ${packs} paquets.`);
-    await applyManifest(layout, manifest, (entry) => downloadBlob(session, entry.sha256), REMOTE_CONCURRENCY, (hash) => downloadBlob(session, hash));
+    const fetchBlob = (hash: string) => downloadBlob(session, hash, files);
+    await applyManifest(layout, manifest, (entry) => fetchBlob(entry.sha256), REMOTE_CONCURRENCY, fetchBlob, files.label || undefined);
     return manifest;
+}
+
+export async function fetchWantedAddons(session: SiteSession): Promise<unknown[]> {
+    const answer = await request<{ addons?: unknown }>(session.site, 'GET', 'install/addons', { token: session.downloadToken });
+    if (!Array.isArray(answer.addons)) throw new InstallError('Réponse du site illisible pour la liste des addons.', 'Mets à jour le programme prax.');
+    return answer.addons;
+}
+
+export async function fetchAddonManifest(session: SiteSession, id: string, version: string): Promise<unknown> {
+    return request<unknown>(session.site, 'GET', `install/addons/${id}/${version}`, { token: session.downloadToken });
 }

@@ -27,6 +27,14 @@ export type Manifest = {
     packs?: ManifestPack[];
 };
 
+export type ManifestContent = Pick<Manifest, 'version' | 'files' | 'packs'>;
+
+export const ADDONS_FOLDER = '[prax-addons]';
+
+export function isAddonPath(relative: string): boolean {
+    return relative.split('/')[0] === ADDONS_FOLDER;
+}
+
 export type FileFetcher = (entry: ManifestFile) => Promise<Buffer>;
 export type BlobFetcher = (sha256: string) => Promise<Buffer>;
 
@@ -87,7 +95,7 @@ function formatMegabytes(bytes: number): string {
     return `${(bytes / 1024 / 1024).toFixed(1)} Mo`;
 }
 
-export async function applyManifest(layout: Layout, manifest: Manifest, fetchFile: FileFetcher, concurrency: number, fetchBlob?: BlobFetcher): Promise<void> {
+export async function applyManifest(layout: Layout, manifest: ManifestContent, fetchFile: FileFetcher, concurrency: number, fetchBlob?: BlobFetcher, label = `Base ${manifest.version}`): Promise<void> {
     const needed: ManifestFile[] = [];
     let unchanged = 0;
     let preserved = 0;
@@ -158,7 +166,7 @@ export async function applyManifest(layout: Layout, manifest: Manifest, fetchFil
     await Promise.all(Array.from({ length: Math.max(1, concurrency) }, worker));
     if (showProgress) process.stdout.write('\r\x1b[2K');
 
-    log.ok(`Base ${manifest.version} : ${done} fichier(s) écrit(s), ${unchanged} déjà à jour, ${preserved} réglage(s) de l'acheteur gardé(s)`);
+    log.ok(`${label} : ${done} fichier(s) écrit(s), ${unchanged} déjà à jour, ${preserved} réglage(s) de l'acheteur gardé(s)`);
 }
 
 export async function installFromBuild(layout: Layout, buildDir: string): Promise<Manifest> {

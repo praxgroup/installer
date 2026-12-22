@@ -11,7 +11,7 @@ import { dumpDatabase, restoreDatabase } from './dump.ts';
 import { layoutOf } from './layout.ts';
 import type { Layout } from './layout.ts';
 import { InstallError, log } from './log.ts';
-import { destinationOf } from './manifest.ts';
+import { destinationOf, isAddonPath } from './manifest.ts';
 import type { Manifest, ManifestFile } from './manifest.ts';
 import { sha256File } from './net.ts';
 import { detectHost } from './platform.ts';
@@ -39,6 +39,7 @@ export type UpdateResult = {
     from: string;
     to: string;
     ready: boolean | null;
+    session?: SiteSession;
 };
 
 export type RollbackOptions = {
@@ -77,7 +78,7 @@ const CORE_READY_WAIT_MS = 120_000;
 const CORE_READY_POLL_MS = 2_000;
 const DISK_MARGIN_BYTES = 512 * 1024 * 1024;
 
-function compareVersions(a: string, b: string): number {
+export function compareVersions(a: string, b: string): number {
     const left = a.replace(/-.*$/, '').split('.').map(Number);
     const right = b.replace(/-.*$/, '').split('.').map(Number);
     for (let index = 0; index < 3; index++) {
@@ -197,7 +198,7 @@ async function planChanges(layout: Layout, next: Manifest, previous: Manifest | 
         if ((await sha256File(destination)) !== entry.sha256) replaced.push(entry);
     }
     const kept = new Set(next.files.map((entry) => entry.path));
-    const removed = (previous?.files ?? []).filter((entry) => !entry.preserve && !kept.has(entry.path) && fs.existsSync(destinationOf(layout, entry.path)));
+    const removed = (previous?.files ?? []).filter((entry) => !entry.preserve && !isAddonPath(entry.path) && !kept.has(entry.path) && fs.existsSync(destinationOf(layout, entry.path)));
     return { replaced, added, removed };
 }
 
@@ -447,10 +448,10 @@ export async function runUpdate(options: UpdateOptions): Promise<UpdateResult> {
 
     if (!options.restart) {
         log.info('Redémarre le serveur pour charger la nouvelle version.');
-        return { updated: true, from: current, to: manifest.version, ready: null };
+        return { updated: true, from: current, to: manifest.version, ready: null, session };
     }
     const ready = await restartAndCheck(layout, state, cfg, !options.unattended);
-    return { updated: true, from: current, to: manifest.version, ready };
+    return { updated: true, from: current, to: manifest.version, ready, session };
 }
 
 export async function runRollback(options: RollbackOptions): Promise<void> {
@@ -470,7 +471,9 @@ export async function runRollback(options: RollbackOptions): Promise<void> {
 
     log.step('Fichiers');
     const filesDir = path.join(backupDir, BACKUP_FILES);
-    for (const relative of record.added) fs.rmSync(destinationOf(layout, relative), { force: true });
+    for (const relative of record.added) {
+        if (!isAddonPath(relative)) fs.rmSync(destinationOf(layout, relative), { force: true });
+    }
     for (const relative of [...record.replaced, ...record.removed]) copyInto(path.join(filesDir, ...relative.split('/')), destinationOf(layout, relative));
     const previousManifest = path.join(backupDir, MANIFEST_FILE);
     if (record.previousManifest && fs.existsSync(previousManifest)) fs.copyFileSync(previousManifest, savedManifestPath(layout));
