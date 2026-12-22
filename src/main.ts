@@ -13,7 +13,7 @@ import { AUTO_USAGE, autoStatus, disableAuto, enableAuto, runAuto } from './auto
 import { runRollback, runUpdate } from './update.ts';
 import { PREPARE_USAGE, runPrepare } from './host.ts';
 
-const VERSION = '0.5.1';
+const VERSION = '0.5.2';
 const DEFAULT_DIR = fs.existsSync('.prax/state.json') ? '.' : 'prax-server';
 
 const MCP_USAGE = `prax mcp [--dir <dossier>] : serveur MCP local (stdio) pour Claude, Cursor ou une autre IA.

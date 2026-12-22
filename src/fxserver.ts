@@ -11,7 +11,7 @@ const VERSIONS_URL: Record<Target, string> = {
     linux: 'https://changelogs-live.fivem.net/api/changelog/versions/linux/server',
 };
 
-const ARTIFACT_HOST = 'runtime.fivem.net';
+const ARTIFACT_ORIGINS: readonly string[] = ['https://cfx-downloads.akamaized.net', 'https://runtime.fivem.net'];
 const BUILD_MARKER = '.prax-build';
 
 export type FxChannel = 'recommended' | 'latest';
@@ -32,8 +32,9 @@ export async function resolveBuild(target: Target, channel: FxChannel): Promise<
     if (typeof build !== 'string' || typeof url !== 'string') {
         throw new InstallError(`Cfx n'a pas renvoyé de version « ${channel} » de FXServer.`);
     }
-    if (new URL(url).host !== ARTIFACT_HOST) {
-        throw new InstallError(`Adresse de téléchargement de FXServer inattendue : ${new URL(url).host}.`);
+    const { origin } = new URL(url);
+    if (!ARTIFACT_ORIGINS.includes(origin)) {
+        throw new InstallError(`Adresse de téléchargement de FXServer inattendue : ${origin}.`, 'Cfx a peut-être changé d\'adresse : installe la dernière version de prax, puis relance la commande.');
     }
     return { build, url, txAdminVersion: typeof txAdminVersion === 'string' ? txAdminVersion : 'inconnue' };
 }

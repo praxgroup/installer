@@ -325,13 +325,14 @@ export async function runInstall(options: InstallOptions): Promise<void> {
 
     log.title(`Installation de la base Prax dans ${layout.root}`);
     await checkSystem(layout, host);
-    const session = options.from ? null : await connectAccount(options, answers);
-    await installBase(layout, options, state, session);
 
     log.step('FXServer');
     const fx = await resolveBuild(host.target, options.fxChannel);
     await installFxServer(layout, host.target, fx);
     state.markDone('fxserver', { build: fx.build });
+
+    const session = options.from ? null : await connectAccount(options, answers);
+    await installBase(layout, options, state, session);
 
     const cfgExists = fs.existsSync(layout.serverCfg);
     let identity: CfgIdentity = { hostname: 'Prax', locale: 'fr' };
